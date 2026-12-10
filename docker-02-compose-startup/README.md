@@ -1,8 +1,8 @@
 # docker-02-compose-startup
 
-**Deck:** S03 - Containers and Docker, slides "Quick Check - Works on the Second Try", then "Health Checks in Compose - Gate Startup on Health". Run the race live after posing the question, then the fix.
-**Teaches:** short-form `depends_on` waits for the db container to start, not for Postgres to accept connections. A healthcheck plus `condition: service_healthy` fixes startup order; the app still needs retries at runtime.
-**Runs on:** the host's Docker CLI, in PowerShell or bash · **Demo time:** about 4 minutes, in place of reading the logs off the slide.
+Short-form `depends_on` waits for the db container to start, not for Postgres to accept connections. A healthcheck plus `condition: service_healthy` fixes startup order; the app still needs retries at runtime.
+
+Runs on the host's Docker CLI, in PowerShell or bash.
 
 ## Why the first run fails
 
@@ -13,26 +13,24 @@ warm volume    db:  container started -> listening on 5432 (no initdb)
                api: started right after db -> connects
 ```
 
-The api connects once at startup and exits on failure, with no retry. That's the bug the slide is about.
+The api connects once at startup and exits on failure, with no retry. That's the bug.
 
 The healthcheck uses `pg_isready -h 127.0.0.1` on purpose: during initdb the temporary server listens only on the Unix socket, so a plain `pg_isready` would report healthy too early.
 
 ## Setup
 
-1. Before the session, from the repo root:
+1. From the repo root:
    `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-02-compose-startup/scripts/reset.sh`
    It runs `down -v` (removes the containers and the volume), pre-pulls `postgres:18` and `node:24-slim`, and builds the api image so `up` doesn't build live.
 2. Open a terminal in `docker-02-compose-startup`.
 
-## Run sheet
-
-The Quick Check slide's speaker notes use the same text.
+## Steps
 
 ```
 Open a terminal in onramp-labs/docker-02-compose-startup.
 1  docker compose -f race.compose.yaml up          fresh volume: api prints ECONNREFUSED and exits 1
    Ctrl+C
-   (chat) why does it fail the first time?
+   why does it fail the first time? (see above)
 2  docker compose -f race.compose.yaml up          data exists now: api connects
    Ctrl+C
 3  docker compose -f race.compose.yaml down -v     back to a fresh volume
@@ -41,8 +39,7 @@ Open a terminal in onramp-labs/docker-02-compose-startup.
 5  docker compose -f fixed.compose.yaml down -v
 ```
 
-- Fallback: open `recorded-run.md` in this folder and walk through it.
-- Step 5 leaves a fresh volume, so the next session only needs the reset if something went wrong.
+Step 5 leaves a fresh volume, so the next run only needs the reset if something went wrong.
 
 ## Expected output
 
@@ -86,7 +83,7 @@ From the repo root:
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-02-compose-startup/scripts/verify.sh
 ```
 
-This runs the run sheet once (attached `up`, with `docker compose stop` for Ctrl+C), then each scenario 10 times with `up -d`, prints PASS/WARN/FAIL per check, writes `recorded-run.md` in this folder and ends with `down -v`. About 2 minutes. The warm-volume race only WARNs: it's a race, and the lab has no sleeps to make it pass. Commit the new `recorded-run.md` when the numbers change.
+This runs the steps once (attached `up`, with `docker compose stop` for Ctrl+C), then each scenario 10 times with `up -d`, prints PASS/WARN/FAIL per check, writes `recorded-run.md` in this folder and ends with `down -v`. About 2 minutes. The warm-volume race only WARNs: it's a race, and the lab has no sleeps to make it pass. Commit the new `recorded-run.md` when the numbers change.
 
 ## Versions
 
@@ -104,8 +101,8 @@ Recorded on 2026-09-30.
 
 | Path | What it is |
 |---|---|
-| `race.compose.yaml` | The Quick Check slide's file, plus `env_file`: short-form `depends_on` |
-| `fixed.compose.yaml` | The "Health Checks in Compose" slide's file, plus `env_file`: healthcheck and `condition: service_healthy` |
+| `race.compose.yaml` | The racing version: short-form `depends_on` |
+| `fixed.compose.yaml` | The fix: a healthcheck and `condition: service_healthy` |
 | `db.env` | The lab's Postgres password. Real projects keep env files out of git |
 | `api/server.js` | Connects to Postgres once at startup, exits 1 on failure, then serves `SELECT now()` on port 3000 inside the network |
 | `api/Dockerfile` | Same pattern as docker-01's optimized image: `node:24-slim`, `npm ci --omit=dev`, `USER node` |

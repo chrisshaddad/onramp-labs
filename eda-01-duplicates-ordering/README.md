@@ -1,8 +1,8 @@
 # eda-01-duplicates-ordering
 
-**Deck:** S25 - Event-Driven Architecture. Two demos, each with its own slide: "Demo - A duplicate, live" (right after "Duplicates are normal - Handle them at the consumer") and "Demo - Out of order, live" (right after "Scenario - The fix").
-**Teaches:** a consumer that crashes after the work but before committing its offset runs the work twice; saving the event id in the same transaction as the effect makes the redelivery harmless. Events can also arrive out of order; a per-order version in the consumer skips the stale one, whatever order the broker delivers.
-**Runs in:** the `onramp-eda-app` container, with `docker exec` · **Demo time:** about 4 minutes per part.
+Two parts. A consumer that crashes after the work but before committing its offset runs the work twice; saving the event id in the same transaction as the effect makes the redelivery harmless. Events can also arrive out of order; a per-order version in the consumer skips the stale one, whatever order the broker delivers.
+
+Runs in the `onramp-eda-app` container, with `docker exec`.
 
 ## Setup
 
@@ -10,22 +10,20 @@
    `docker compose -f eda-01-duplicates-ordering/compose.yaml up -d --build`
    The first run pulls the Kafka image (about 240 MB) and runs `npm ci`: about 6 minutes on the laptop, almost all of it the download. After that, `up -d` takes about 7 s until all three containers are up.
    This starts `onramp-eda-kafka` (Kafka 4.3.1, one node, KRaft), `onramp-eda-db` (Postgres 18.6) and `onramp-eda-app` (Node 24 and the `demo` CLI). No ports are published, so it never clashes with `onramp-db` on 5432.
-2. Before the session: `docker exec onramp-eda-app demo reset` (about 0.4 s; it ends with `eda-01 ready`).
-3. Open a terminal (PowerShell or Windows Terminal) for the demo. Both parts run in one bash session in the app container.
+2. Before a run: `docker exec onramp-eda-app demo reset` (about 0.4 s; it ends with `eda-01 ready`).
+3. Open a terminal (PowerShell or Windows Terminal). Both parts run in one bash session in the app container.
 
-## Run sheet
-
-The two demo slides' speaker notes use the same text.
+## Steps
 
 ```
 Open:  docker exec -it onramp-eda-app bash
 
-Part 1 - Duplicates (after "Duplicates are normal")
+Part 1 - Duplicates
 1   demo setup dup
 2   demo send o_42
 3   demo consume naive --crash        invoice inserted, dies before the offset commit
 4   demo invoices o_42                1 invoice
-    (chat) how many after the restart?
+    how many invoices after the restart?
 5   demo consume naive                the same event is redelivered and inserted again
 6   demo invoices o_42                2 invoices
 7   demo send o_43
@@ -33,33 +31,31 @@ Part 1 - Duplicates (after "Duplicates are normal")
 9   demo consume dedup                "duplicate, skipped"
 10  demo invoices o_43                1 invoice
 
-Part 2 - Out of order (after "Scenario - The fix")
+Part 2 - Out of order
 1   demo setup order
 2   demo send-out-of-order o_7        cancelled #2, then placed #1, same partition
 3   demo consume notify-naive         two emails; the second says "confirmed"
-    (chat) what does the version-check consumer send?
+    what does the version-check consumer send?
 4   demo consume notify-versioned     one email; placed #1 skipped (have #2)
 5   demo state o_7                    o_7 | 2 | cancelled
 
 Quit:  exit
 ```
 
-- Fallback: open `recorded-run.md` in this folder and walk through it.
-- Run `demo reset` again afterwards.
+Run `demo reset` again afterwards.
 
-## Steps and expected output
+## Expected output
 
-Measured on the Windows laptop (Docker Desktop 4.54.0, Engine 29.1.2, WSL 2, 16 CPUs) by running the run sheet in an interactive session. Event ids are random, so yours differ; the offsets don't. Every consumer waits 3 s for more messages before it prints `idle, exiting`, so a consumer run takes about 3.4 s and every other command under half a second. `recorded-run.md` has a full run.
+Measured on the Windows laptop (Docker Desktop 4.54.0, Engine 29.1.2, WSL 2, 16 CPUs) by running the steps in an interactive session. Event ids are random, so yours differ; the offsets don't. Every consumer waits 3 s for more messages before it prints `idle, exiting`, so a consumer run takes about 3.4 s and every other command under half a second. `recorded-run.md` has a full run.
 
 ### Part 1 - Duplicates
 
-| Step | Command | What to point at | Expected output |
+| Step | Command | What it shows | Expected output |
 |---|---|---|---|
 | 1 | `demo setup dup` | A fresh start: no invoices, an empty topic, no group. | `emptied invoices, processed_events; topic orders recreated (1 partition); deleted group invoicing`, then `part 1 ready`. About 0.3 s. |
 | 2 | `demo send o_42` | One `order.placed` event, offset 0. | `sent o_42 order.placed #1 id=1f3c9a2e partition=0 offset=0` |
 | 3 | `demo consume naive --crash` | The invoice is in the database, but the process died before telling Kafka it was done. | `[naive] o_42 order.placed id=1f3c9a2e offset=0 -> invoice inserted`, then `[naive] CRASH before offset commit`. Exit code 1. |
 | 4 | `demo invoices o_42` | One invoice so far. | `o_42: 1 invoice`, then the row (`id=1  created_at=...`). |
-| chat | | How many invoices after the restart? | Take answers, then run step 5. |
 | 5 | `demo consume naive` | The same id and offset as step 3: the group's committed offset still pointed at 0, so Kafka delivered it again. The restart gets it at once (static membership, below). | `[naive] o_42 order.placed id=1f3c9a2e offset=0 -> invoice inserted` within half a second of Enter, then `[naive] idle, exiting`. |
 | 6 | `demo invoices o_42` | One order, two invoices: a duplicate effect. | `o_42: 2 invoices` |
 | 7 | `demo send o_43` | Offset 1. | `sent o_43 order.placed #1 id=7b21c0d4 partition=0 offset=1` |
@@ -69,12 +65,11 @@ Measured on the Windows laptop (Docker Desktop 4.54.0, Engine 29.1.2, WSL 2, 16 
 
 ### Part 2 - Out of order
 
-| Step | Command | What to point at | Expected output |
+| Step | Command | What it shows | Expected output |
 |---|---|---|---|
 | 1 | `demo setup order` | A fresh start for part 2. | `emptied order_state, sent_emails; topic orders recreated (1 partition); deleted group notify-naive, notify-versioned`, then `part 2 ready`. |
 | 2 | `demo send-out-of-order o_7` | The cancel (#2) is at offset 0, before the order it cancels (#1) at offset 1. Same key, same partition: Kafka delivers them in exactly this order. | `sent o_7 order.cancelled #2 id=... partition=0 offset=0`, then `sent o_7 order.placed #1 id=... partition=0 offset=1` |
 | 3 | `demo consume notify-naive` | One email per event, in arrival order. The customer's last email says "confirmed" for a cancelled order. | `[notify-naive] o_7 order.cancelled #2 -> email: "Your order is cancelled"`, `[notify-naive] o_7 order.placed #1 -> email: "Your order is confirmed"`, `[notify-naive] idle, exiting` |
-| chat | | What does the version-check consumer send? | Take answers, then run step 4. |
 | 4 | `demo consume notify-versioned` | Same events, same order, its own group. #2 writes the row and sends; #1 finds version 2 already there: 0 rows, no email. | `[notify-versioned] o_7 order.cancelled #2 -> email: "Your order is cancelled"`, `[notify-versioned] o_7 order.placed #1 -> skipped (have #2)`, `[notify-versioned] idle, exiting` |
 | 5 | `demo state o_7` | One row per order, at the highest version seen. | `o_7 \| 2 \| cancelled` |
 
@@ -92,12 +87,12 @@ Measured on the laptop, in the hand run and in `verify.sh`:
 | A consumer run | 3.3 to 3.4 s, of which 3 s is the idle wait |
 | `--crash` run | 0.2 to 0.3 s |
 | Restart after a crash, Enter to the redelivered message | 0.2 to 0.3 s (`verify.sh`, restart right after the crash). In the hand run, restarted 30 s after the crash, the whole run took 3.4 s, the same as any consumer run. |
-| Machine time per part | 8.3 s (part 1), 7.4 s (part 2): the rest of the 4 minutes is talk and the chat question |
+| Machine time per part | 8.3 s (part 1), 7.4 s (part 2) |
 
-## Chat questions
+## The two questions
 
-- **Part 1, after step 4:** how many invoices after the restart? (Two: the offset was never committed, so the same event comes back, and the naive consumer can't tell.)
-- **Part 2, after step 3:** what does the version-check consumer send? (One email, "cancelled". The placed event is older than the row, so it writes nothing and sends nothing.)
+- **Part 1, after step 4:** how many invoices after the restart? Two: the offset was never committed, so the same event comes back, and the naive consumer can't tell.
+- **Part 2, after step 3:** what does the version-check consumer send? One email, "cancelled". The placed event is older than the row, so it writes nothing and sends nothing.
 
 ## How it works
 
@@ -113,7 +108,7 @@ Measured on the laptop, in the hand run and in `verify.sh`:
 
 The offset commit is `ack()` in each consumer file (`app/src/consumers/`), which calls `commitOffsets` in `app/src/kafka.ts`. Auto-commit is off, so nothing else commits. With `--crash`, `ack()` prints the crash line and exits with code 1 instead: no commit, and the process doesn't leave the group, like a killed process.
 
-**The dedup consumer** (`invoice-dedup.ts`) runs the SQL from "Duplicates are normal", word for word:
+**The dedup consumer** (`invoice-dedup.ts`) runs this SQL:
 
 ```sql
 BEGIN;
@@ -127,9 +122,9 @@ INSERT INTO invoices (order_id, total_cents)
 COMMIT;  -- then ack
 ```
 
-As on the slide, `$1`, `$2`, `$3` (event id, order id, total) are one parameter list for the whole transaction. The second statement doesn't use `$1`, and Postgres must know the type of every parameter, so `sharedParams` in `app/src/db.ts` sends each statement with the three types declared in an unused `WITH params AS (SELECT $1::uuid, $2::text, $3::int)` in front of it. The statements themselves run as written.
+`$1`, `$2`, `$3` (event id, order id, total) are one parameter list for the whole transaction. The second statement doesn't use `$1`, and Postgres must know the type of every parameter, so `sharedParams` in `app/src/db.ts` sends each statement with the three types declared in an unused `WITH params AS (SELECT $1::uuid, $2::text, $3::int)` in front of it. The statements themselves run as written.
 
-**The version-check consumer** (`notify-versioned.ts`) runs the SQL from "Scenario - The fix", word for word:
+**The version-check consumer** (`notify-versioned.ts`) runs this SQL:
 
 ```sql
 -- one row per order
@@ -145,7 +140,7 @@ If it writes 1 row, it sends the email (a row in `sent_emails`) in the same tran
 
 **Static membership.** Each consumer joins its group with a fixed `group.instance.id` (`invoicing-1`, ...). A killed process doesn't leave the group, so without this the restarted consumer waits until the broker gives up on the dead one: the session timeout, 6 s in this lab (6.0 s in a test without static membership) and 45 s by default. With it, the restart takes the dead member's place at once (0.2 to 0.3 s). The broker setting `group.initial.rebalance.delay.ms=0` removes the 3 s wait when a consumer joins an empty group. Static members don't leave on a clean exit either, so `demo reset` or `demo setup` right after a consumer run waits for that session to time out (up to 6 s) before it can delete the group, and says so.
 
-**The events** follow the deck's envelope ("The event envelope") and Zod 4 schema ("A contract you can enforce"), validated by the producer and by every consumer on receipt; an invalid event would be logged and skipped. `data.orderVersion` is new and optional, so the schema is still v1: the additive change from "Versioning - What breaks a consumer?". The message key is the order id; the tenant is `acme`.
+**The events** use a versioned envelope with a Zod 4 schema, validated by the producer and by every consumer on receipt; an invalid event would be logged and skipped. `data.orderVersion` is new and optional, so the schema is still v1: an additive change breaks no consumer. The message key is the order id; the tenant is `acme`.
 
 Part 1 runs both consumers in one group, `invoicing`, like deploying new code to the same service: after the naive restart commits past o_42, the dedup consumer starts at o_43.
 
@@ -154,7 +149,7 @@ Part 1 runs both consumers in one group, `invoicing`, like deploying new code to
 - Real crashes don't leave the group: without static membership the partition waits for the session timeout (45 s by default) before another consumer gets it. With static membership it waits the same time if the instance doesn't come back. The lab uses 6 s, the broker's minimum.
 - The dedup table needs a cleanup job: keep event ids for longer than a duplicate can arrive (the topic's retention, or the producer's retry window), then delete them.
 - Use more partitions, keyed by order id: Kafka orders events per partition, so one order's events stay in the order they were sent. They can still be sent out of order (two services, retries), which is why the version check stays.
-- An email can't join a database transaction. The lab's `sent_emails` table stands in for the provider; in production, pass the event id as the provider's idempotency key ("Duplicates are normal").
+- An email can't join a database transaction. The lab's `sent_emails` table stands in for the provider; in production, pass the event id as the provider's idempotency key.
 - Invalid events go to a dead-letter topic rather than only a log line.
 
 ## Reset
@@ -170,11 +165,7 @@ docker exec onramp-eda-app bash /lab/scripts/verify.sh
 docker cp onramp-eda-app:/tmp/recorded-run.md eda-01-duplicates-ordering/recorded-run.md
 ```
 
-`verify.sh` runs both parts in run-sheet order without pauses, prints PASS/WARN/FAIL per check, writes `/tmp/recorded-run.md` (every command and its output, with start times and durations) and ends with `demo reset`. It checks: the reset; 1 invoice after the naive crash and 2 after the restart, with the same event id; the dedup redelivery skipped with 1 invoice for o_43; 2 naive emails (one "confirmed"); 1 version-check email, `skipped (have #2)` and `o_7 | 2 | cancelled`; the redelivery within 5 s (WARN only); the final reset. The `docker cp` line copies the transcript into this folder: commit it when the numbers change.
-
-## Fallback
-
-If Docker fails live, open `recorded-run.md` (on GitHub or in the editor) and walk through it: it shows every run-sheet command and its output, in order.
+`verify.sh` runs both parts in step order without pauses, prints PASS/WARN/FAIL per check, writes `/tmp/recorded-run.md` (every command and its output, with start times and durations) and ends with `demo reset`. It checks: the reset; 1 invoice after the naive crash and 2 after the restart, with the same event id; the dedup redelivery skipped with 1 invoice for o_43; 2 naive emails (one "confirmed"); 1 version-check email, `skipped (have #2)` and `o_7 | 2 | cancelled`; the redelivery within 5 s (WARN only); the final reset. The `docker cp` line copies the transcript into this folder: commit it when the numbers change.
 
 ## Versions
 
@@ -204,11 +195,11 @@ The digests are the multi-platform index digests the tags resolved to. `npm ci` 
 | `app/src/kafka.ts` | The producer, the consumer loop (manual commit, `--crash`, idle exit, static membership) and the admin steps for reset and setup |
 | `app/src/db.ts` | The pg pool, `sharedParams`, and the `sent_emails` stand-in for the email provider |
 | `app/src/consumers/invoice-naive.ts` | Part 1, before the fix |
-| `app/src/consumers/invoice-dedup.ts` | Part 1, the fix (the "Duplicates are normal" SQL) |
+| `app/src/consumers/invoice-dedup.ts` | Part 1, the fix: the event id and the invoice in one transaction |
 | `app/src/consumers/notify-naive.ts` | Part 2, before the fix |
-| `app/src/consumers/notify-versioned.ts` | Part 2, the fix (the "Scenario - The fix" SQL) |
+| `app/src/consumers/notify-versioned.ts` | Part 2, the fix: a per-order version check |
 | `scripts/verify.sh` | End-to-end check and transcript |
-| `recorded-run.md` | The transcript from `verify.sh` |
+| `recorded-run.md` | The transcript from `verify.sh`: every command and its output, in order |
 
 ## Troubleshooting
 

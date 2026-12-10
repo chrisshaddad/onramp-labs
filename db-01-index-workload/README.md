@@ -1,31 +1,28 @@
 # db-01-index-workload
 
-**Deck:** Indexing Strategies - Demo: index a real workload
-**Teaches:** rank statements by total time, read the plan, pick one index from evidence, then pay for it on every write. Once the top statement is fixed, the bottleneck moves.
-**Container:** `onramp-db` · **Demo time:** about 12 minutes
+Rank statements by total time, read the plan, pick one index from evidence, then pay for it on every write. Once the top statement is fixed, the bottleneck moves.
+
+Runs in the `onramp-db` container.
 
 ## Setup
 
 1. Start the containers once (repo root): `docker compose -f db-shared/compose.yaml up -d`
-2. Before the session: `docker exec onramp-db bash /labs/db-01-index-workload/scripts/reset.sh`
+2. Before a run: `docker exec onramp-db bash /labs/db-01-index-workload/scripts/reset.sh`
    It seeds 2M orders on the first run (add `--full` to reseed), drops any index the lab added, and records 20 seconds of app traffic.
 
-## Run sheet
+## Steps
 
-The slide's speaker notes use the same text.
-
-- Before the session: `docker exec onramp-db bash /labs/db-01-index-workload/scripts/reset.sh` (about 1 minute; it also warms the cache).
+- Reset first: `docker exec onramp-db bash /labs/db-01-index-workload/scripts/reset.sh` (about 1 minute; it also warms the cache).
 - Open: `docker exec -it onramp-db psql`, then `\cd /labs/db-01-index-workload/steps`
-- 1: `\i 01-top-statements.sql`. Pause: "Which statement costs the most?" The page column names the page that sent each query (see [Query tags](#query-tags)). Expect the customer page on top by total_ms. The finance export is slowest per call but runs rarely.
-- 2: `\i 02-explain-top.sql`. Pause: "What is the plan telling you?" Expect Seq Scan on orders, Rows Removed by Filter about 2M, estimated rows=4 vs actual 8.
+- 1: `\i 01-top-statements.sql`: the statements ranked by total time. The page column names the page that sent each query (see [Query tags](#query-tags)). Expect the customer page on top by total_ms. The finance export is slowest per call but runs rarely.
+- 2: `\i 02-explain-top.sql`: the plan for the top statement. Expect Seq Scan on orders, Rows Removed by Filter about 2M, estimated rows=4 vs actual 8.
 - 3: `\i 03-insert-batch.sql`. Note the INSERT time, about 0.35 to 0.7 s: the baseline.
-- 4: `\i 04-choose-index.sql`. Pause: the group votes A, B, C or D in the chat. Create the majority pick.
+- 4: `\i 04-choose-index.sql`: four candidate indexes, A to D. Pick one.
 - 5: `\i 05b-index-org-customer-created.sql`, or 05a, 05c or 05d for the other options. About 2 to 4 s.
 - 6: `\i 02-explain-top.sql`. With B: Index Scan Backward, no Sort, under 1 ms.
 - 7: `\i 03-insert-batch.sql`. With B about 1.5 to 2x the baseline, with A or C about 1.4x.
-- 8, if time: `\! bash /labs/db-01-index-workload/scripts/workload.sh`, then `\i 01-top-statements.sql`. About 3 to 4x the transactions, and the dashboard's open-orders count is now on top: the bottleneck moves.
-- Fallback: open `recorded-run.md` in this folder and walk through it.
-- About 12 minutes, including the poll. Run the reset command again afterwards.
+- 8, optional: `\! bash /labs/db-01-index-workload/scripts/workload.sh`, then `\i 01-top-statements.sql`. About 3 to 4x the transactions, and the dashboard's open-orders count is now on top: the bottleneck moves.
+- Run the reset command again afterwards.
 
 ## Expected output
 
@@ -50,9 +47,9 @@ Every workload query ends with a comment like `/* page: customer */`, and step 1
 - Put the tag at the end. Since Postgres 18 the stored text starts at the statement's first keyword, so a comment before it is dropped.
 - Step 1 takes the tag out of the query column with `regexp_replace`, because the page column already shows it. Nothing else is trimmed.
 
-## If the group picks C (status)
+## If you pick C (status)
 
-Show step 6 (the planner ignores it) and step 7 (inserts are still slower), then optionally `\i 06-unused-indexes.sql` after re-running the workload: `idx_orders_status` shows `idx_scan = 0`. Then run `\i 05b-index-org-customer-created.sql` to finish.
+Step 6 shows the planner ignoring it and step 7 that inserts are still slower. Then optionally `\i 06-unused-indexes.sql` after re-running the workload: `idx_orders_status` shows `idx_scan = 0`. Then run `\i 05b-index-org-customer-created.sql` to finish.
 
 ## Verify
 

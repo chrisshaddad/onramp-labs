@@ -1,21 +1,19 @@
 # docker-01-naive-vs-optimized
 
-**Deck:** S03 - Containers and Docker, slide "Demo - Naive vs Optimized Image" (right after "Build Secrets"). The demo slide's table is measured live; the next slide, "Demo Results - Naive vs Optimized Image", shows the measured numbers.
-**Teaches:** instruction order decides what the build cache can reuse, and Docker decides by content, not timestamps. A slim base and a second stage shrink the image; `USER node` removes root.
-**Runs on:** the host's Docker CLI, in PowerShell or bash · **Demo time:** 12 minutes at most, including the timestamp step. The optional step 0 adds about 1 minute.
+Instruction order decides what the build cache can reuse, and Docker decides by content, not timestamps. A slim base and a second stage shrink the image; `USER node` removes root.
+
+Runs on the host's Docker CLI, in PowerShell or bash.
 
 ## Setup
 
-1. Before the session, from the repo root:
+1. From the repo root:
    `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-01-naive-vs-optimized/scripts/reset.sh`
    It removes the two lab images, puts the greeting back to v1, writes a new `app/.reset-id` and pre-pulls `node:24`, `node:24-slim` and `alpine:3`. It keeps the build cache: `docker builder prune` would wipe your whole cache, not just the lab's.
 2. Open a terminal in `docker-01-naive-vs-optimized/app`, and `src/server.ts` in the editor.
 
-Why `.reset-id`: BuildKit caches by content, so after one rehearsal (or one `verify.sh`) the v2 and v3 versions of `server.ts` are already in the cache, and the live edit would show `RUN npm ci` as `CACHED`. The reset writes a new timestamp into this gitignored file, so every session's edits are new content. As a side effect, the first naive build of a session also runs `npm ci`.
+Why `.reset-id`: BuildKit caches by content, so after one rehearsal (or one `verify.sh`) the v2 and v3 versions of `server.ts` are already in the cache, and the live edit would show `RUN npm ci` as `CACHED`. The reset writes a new timestamp into this gitignored file, so every run's edits are new content. As a side effect, the first naive build after a reset also runs `npm ci`.
 
-## Run sheet
-
-The demo slide's speaker notes use the same text.
+## Steps
 
 ```
 Open a terminal in onramp-labs/docker-01-naive-vs-optimized/app, and src/server.ts in the editor.
@@ -25,7 +23,7 @@ Open a terminal in onramp-labs/docker-01-naive-vs-optimized/app, and src/server.
 1  docker build -f naive.Dockerfile -t onramp-api:naive .
    docker image ls onramp-api
    docker history onramp-api:naive                     one layer per step; CMD is 0 B
-2  (chat) which steps rerun after a one-line edit?
+2  which steps rerun after a one-line edit?
    docker run --rm -v "${PWD}:/app" alpine:3 touch /app/src/server.ts
    docker build -f naive.Dockerfile -t onramp-api:naive .
                                                        all CACHED: Docker hashes contents, not timestamps
@@ -38,26 +36,25 @@ Open a terminal in onramp-labs/docker-01-naive-vs-optimized/app, and src/server.
 4  docker image ls onramp-api                          sizes for the table
    docker run --rm onramp-api:naive whoami             root
    docker run --rm onramp-api:optimized whoami         node
-5  Read the sizes aloud, then show the Demo Results slide.
+5  Compare the two images: see the table below.
 ```
 
-- Fallback: open `recorded-run.md` in this folder and walk through it.
-- Run the reset command again afterwards.
+Run the reset command again afterwards.
 
 ## Expected output
 
-Measured on the Windows laptop (Docker Desktop 4.54.0 on WSL 2, 16 CPUs) by running the run sheet in PowerShell. `npm ci` downloads every package on a cache miss, so its time follows the network: compare the shape, not the exact values. `recorded-run.md` has a full run.
+Measured on the Windows laptop (Docker Desktop 4.54.0 on WSL 2, 16 CPUs) by running the steps in PowerShell. `npm ci` downloads every package on a cache miss, so its time follows the network: compare the shape, not the exact values. `recorded-run.md` has a full run.
 
-| Step | What to point at |
+| Step | What you see |
 |---|---|
 | 0 | Both print the same kernel, `6.18.33.2-microsoft-standard-WSL2` (Docker Desktop's VM), but different `PRETTY_NAME` lines: `Debian GNU/Linux 12 (bookworm)` and `Alpine Linux v3.24`. |
-| 1 | The first build of a session runs `npm ci` (see Setup): about 14 s in all, up to 35 s on a slow network. `docker image ls` shows `onramp-api:naive` at 1.71GB DISK USAGE, 433MB CONTENT SIZE. `docker history` shows one row per instruction; the `CMD` row is `0B`. |
+| 1 | The first build after a reset runs `npm ci` (see Setup): about 14 s in all, up to 35 s on a slow network. `docker image ls` shows `onramp-api:naive` at 1.71GB DISK USAGE, 433MB CONTENT SIZE. `docker history` shows one row per instruction; the `CMD` row is `0B`. |
 | 2, timestamp | Every step after `FROM` shows `CACHED`: `WORKDIR`, `COPY . .`, `RUN npm ci`, `RUN npm run build`. Under 1 s. |
 | 2, edit | `COPY . .`, `RUN npm ci` and `RUN npm run build` rerun. `npm ci` took 11 s and the whole rebuild 16 s (27 s and 30 s in `recorded-run.md`, a few minutes earlier on the same laptop). |
 | 3 | The first optimized build takes about 14 s if its `npm ci` isn't cached yet, a few seconds after a rehearsal. After the v3 edit, `COPY package*.json ./` and `RUN npm ci` show `CACHED`; only `COPY . .` and the build rerun: about 3 s in all. |
 | 4 | The sizes in the table below. `whoami`: `root`, then `node`. |
 
-### The slide table, measured
+### Naive vs optimized, measured
 
 | | Naive | Optimized |
 |---|---|---|
@@ -67,7 +64,7 @@ Measured on the Windows laptop (Docker Desktop 4.54.0 on WSL 2, 16 CPUs) by runn
 | Rebuild after a code edit | 16 to 30 s (`npm ci` reruns) | about 3 s (`npm ci` cached) |
 | whoami | root | node |
 
-With the containerd image store (the default in current Docker Desktop), `docker image ls` shows two sizes. DISK USAGE is the unpacked size on disk, base image layers included; CONTENT SIZE is the compressed size a pull or push transfers. Use DISK USAGE on the slide: it's the first size column and what `docker images` called SIZE before the containerd store. Both give the same ratio, about 5x.
+With the containerd image store (the default in current Docker Desktop), `docker image ls` shows two sizes. DISK USAGE is the unpacked size on disk, base image layers included; CONTENT SIZE is the compressed size a pull or push transfers. DISK USAGE is the first size column and what `docker images` called SIZE before the containerd store. Both give the same ratio, about 5x.
 
 ## Verify
 
@@ -77,7 +74,7 @@ From the repo root:
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-01-naive-vs-optimized/scripts/verify.sh
 ```
 
-This runs the whole demo without pauses (edits with `sed`), prints PASS/WARN/FAIL per check, writes `recorded-run.md` in this folder and ends with a reset. Beyond the run sheet, it checks that the per-Dockerfile ignore file works and that the optimized container answers and stops cleanly on SIGTERM. Only timing checks WARN. Commit the new `recorded-run.md` when the numbers change.
+This runs all the steps without pauses (edits with `sed`), prints PASS/WARN/FAIL per check, writes `recorded-run.md` in this folder and ends with a reset. Beyond the steps, it checks that the per-Dockerfile ignore file works and that the optimized container answers and stops cleanly on SIGTERM. Only timing checks WARN. Commit the new `recorded-run.md` when the numbers change.
 
 ## Versions
 
@@ -98,11 +95,11 @@ The digests are the multi-platform index digests the tags resolved to. The tags 
 
 | Path | What it is |
 |---|---|
-| `app/src/server.ts` | The API: `GET /` returns the greeting, `GET /healthz`, and a SIGTERM handler that matches the "Graceful Shutdown" slide |
+| `app/src/server.ts` | The API: `GET /` returns the greeting, `GET /healthz`, and a SIGTERM handler for a graceful shutdown |
 | `app/package.json`, `app/package-lock.json`, `app/tsconfig.json` | Express, plus TypeScript as a dev dependency; `npm run build` compiles `src/` to `dist/` |
-| `app/naive.Dockerfile` | The Dockerfile from the recap and caching slides, on `node:24` |
+| `app/naive.Dockerfile` | The naive build: one stage on `node:24`, source copied before `npm ci` |
 | `app/naive.Dockerfile.dockerignore` | Empty on purpose. With BuildKit, `-f naive.Dockerfile` reads this file instead of `.dockerignore`, so the naive build sends the whole folder |
-| `app/Dockerfile` | The "Multi-Stage Builds" slide, verbatim |
+| `app/Dockerfile` | The optimized build: two stages, `node:24-slim`, `npm ci` before the source, `USER node` |
 | `app/.dockerignore` | The optimized build's ignore list |
 | `app/.reset-id` | Written by the reset, not in git (see Setup) |
 | `scripts/reset.sh` | The one reset command |
@@ -110,7 +107,7 @@ The digests are the multi-platform index digests the tags resolved to. The tags 
 
 ## Troubleshooting
 
-- **Step 2's edit shows `RUN npm ci` as `CACHED`:** you ran the demo since the last reset. Run the reset command.
+- **Step 2's edit shows `RUN npm ci` as `CACHED`:** you ran the steps since the last reset. Run the reset command.
 - **Step 2's touch rebuild is not all `CACHED`:** the file's contents changed, usually because an editor saved it with CRLF line endings. Keep it on LF (VS Code shows LF or CRLF in the status bar) and run the reset.
 - **`docker: error during connect` or `Cannot connect to the Docker daemon`:** start Docker Desktop.
 - **The reset command fails with a mount or socket error in Git Bash:** use PowerShell or Windows Terminal. Git Bash rewrites the `/var/run/docker.sock` and `/lab` paths.
