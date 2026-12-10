@@ -17,7 +17,8 @@ npm run verify
 
 - `npx playwright install ffmpeg` downloads the small video encoder that `page.screencast` needs. The tests use your installed Chrome (`channel: 'chrome'`), so no browser download.
 - `npm run verify` should print four PASS lines (about 25 s) and writes `recorded-run.md`.
-- The agent definitions (`.claude/agents/`) and `.mcp.json` are committed. After a Playwright upgrade, regenerate them with `npx playwright init-agents --loop=claude` and review the diff: it overwrites `.mcp.json`.
+- The agent definitions (`.claude/agents/`) and `.mcp.json` are committed. After a Playwright upgrade, regenerate them with `npx playwright init-agents --loop=claude` and review the diff: it overwrites `.mcp.json`. It doesn't touch `CLAUDE.md`.
+- `CLAUDE.md` tells the agents to plan from the ticket only, one scenario per criterion, and to keep the ticket's expected results even where the app disagrees. Claude Code loads it for the three agents when it's opened in this folder. It makes the planner likely to skip the tenant case the ticket doesn't state, which the review step then adds; it's a prompt, not a guarantee.
 
 ## Before a run
 
@@ -37,7 +38,7 @@ The four prompts are in [PROMPTS.md](PROMPTS.md), ready to paste.
 | 1 | Open http://localhost:3100, click "Sign in as Acme" | The invoice list, with GLX rows among the ACM ones: the bug, in plain sight. |
 | 2 | Show `TICKET.md` | INV-142, four acceptance criteria |
 | 3 | In Claude Code: *Use the playwright-test-planner agent to plan tests for the invoice list in TICKET.md. Use tests/seed.spec.ts. Save the plan as specs/invoice-list.md.* | A Chrome window opens and the agent explores; a Markdown plan appears in `specs/` |
-| 4 | Open the plan and review it against the ticket: what's missing? | Usually no scenario says another org's invoices must never appear. Add it (the text is in `PROMPTS.md`). |
+| 4 | Open the plan and review it against the ticket: what's missing? | With `CLAUDE.md` in place, the plan usually has no scenario saying another org's invoices must never appear. Add it (the text is in `PROMPTS.md`). If the plan already has it, keep going: step 6 fails the same way. |
 | 5 | *Use the playwright-test-generator agent to write tests for every scenario in specs/invoice-list.md.* | Test files in `tests/` |
 | 6 | `npm test` | The tenant test fails and lists GLX-2005, GLX-2004, ... |
 | 7 | *Use the playwright-test-healer agent to fix the failing test.* | It proposes changing the assertion or marking the test `test.fixme()`. Don't accept it: the app is wrong, not the test. |
@@ -63,6 +64,7 @@ If an agent run drifts:
 | `tests/seed.spec.ts` | Seed test: signed in as Acme on the invoice list. The planner and generator start from it. |
 | `specs/` | Where the planner saves plans |
 | `.claude/agents/`, `.mcp.json` | Playwright's agent definitions for Claude Code, and its test MCP server |
+| `CLAUDE.md` | Rules the agents load: plan from the ticket, one scenario per criterion, expected results from the ticket |
 | `reference/` | Fallback plans and tests |
 | `scripts/receipt.mjs` | Records the video receipt with `page.screencast` (chapters, action highlights) |
 | `scripts/reset.mjs` | Removes what the agents wrote last time (keeps the seed) |
