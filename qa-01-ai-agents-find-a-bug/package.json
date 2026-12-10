@@ -1,10 +1,10 @@
 {
   "name": "qa-01-ai-agents-find-a-bug",
   "version": "1.0.0",
-  "description": "OnRamp S13 demo: Playwright AI agents find a planted tenant bug",
+  "description": "OnRamp S13 demo: Playwright's test agents plan, write and heal tests",
   "scripts": {
     "start": "node app/server.mjs",
-    "start:fixed": "node app/server.mjs --fixed",
+    "start:v2": "node app/server.mjs --v2",
     "test": "playwright test --project=demo",
     "test:reference": "playwright test --project=reference",
     "receipt": "node scripts/receipt.mjs",

@@ -2,12 +2,13 @@
 // No dependencies: Node's own http module and in-memory data.
 //
 // Run:        node app/server.mjs
-// Fixed run:  node app/server.mjs --fixed
+// v2 UI:      node app/server.mjs --v2   (the pagination links are renamed: Back / Next)
 // Port:       3100, or set PORT.
 import { createServer } from 'node:http';
 
 const PORT = Number(process.env.PORT ?? 3100);
-const FIXED = process.argv.includes('--fixed') || process.env.APP_FIXED === '1';
+const V2 = process.argv.includes('--v2') || process.env.APP_V2 === '1';
+const LABELS = V2 ? { prev: 'Back', next: 'Next' } : { prev: 'Previous page', next: 'Next page' };
 const PAGE_SIZE = 5;
 
 const ORGS = { acme: 'Acme', globex: 'Globex' };
@@ -30,9 +31,7 @@ const INVOICES = [
 
 // The invoice list, newest first, paginated.
 function listInvoices(org, page) {
-  const rows = FIXED
-    ? INVOICES.filter((inv) => inv.org === org)
-    : INVOICES;
+  const rows = INVOICES.filter((inv) => inv.org === org);
   const sorted = [...rows].sort((a, b) => b.issued.localeCompare(a.issued));
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const current = Math.min(Math.max(1, page), pages);
@@ -73,8 +72,8 @@ function invoicesPage(org, page) {
   const { items, page: current, pages } = listInvoices(org, page);
   const rows = items.map((inv) => `
       <tr><td>${esc(inv.number)}</td><td>${esc(inv.customer)}</td><td>${esc(inv.issued)}</td><td class="total">${money(inv.totalCents)}</td></tr>`).join('');
-  const prev = current > 1 ? `<a href="/invoices?page=${current - 1}">Previous page</a>` : '';
-  const next = current < pages ? `<a href="/invoices?page=${current + 1}">Next page</a>` : '';
+  const prev = current > 1 ? `<a href="/invoices?page=${current - 1}">${LABELS.prev}</a>` : '';
+  const next = current < pages ? `<a href="/invoices?page=${current + 1}">${LABELS.next}</a>` : '';
   return layout(`Invoices - ${ORGS[org]}`, `
 <header><span>Signed in as <strong>${esc(ORGS[org])}</strong></span>
   <form method="post" action="/logout"><button type="submit">Sign out</button></form></header>
@@ -130,5 +129,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Invoices app on http://localhost:${PORT}${FIXED ? ' (fixed)' : ''}`);
+  console.log(`Invoices app on http://localhost:${PORT}${V2 ? ' (v2 UI: Back / Next links)' : ''}`);
 });

@@ -41,7 +41,7 @@ Before running a lab, run its reset command. It takes about a minute per databas
 | [docker-01-naive-vs-optimized](docker-01-naive-vs-optimized/) | Instruction order, multi-stage builds, slim base and non-root, measured | `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-01-naive-vs-optimized/scripts/reset.sh` |
 | [docker-02-compose-startup](docker-02-compose-startup/) | Short-form depends_on races Postgres on a fresh volume; a healthcheck fixes it | `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/lab" -w /lab docker:29-cli sh docker-02-compose-startup/scripts/reset.sh` |
 | [eda-01-duplicates-ordering](eda-01-duplicates-ordering/) | Duplicates and out-of-order events, live | `docker exec onramp-eda-app demo reset` |
-| [qa-01-ai-agents-find-a-bug](qa-01-ai-agents-find-a-bug/) | Playwright's AI agents find a planted tenant bug, with a captioned video receipt | `npm run reset` (from the lab folder) |
+| [qa-01-ai-agents-find-a-bug](qa-01-ai-agents-find-a-bug/) | Playwright's test agents plan, write and heal tests, with a captioned video receipt | `npm run reset` (from the lab folder) |
 
 The database and EDA resets run from anywhere (container `onramp-eda-app` for eda-01). qa-01 has a one-time setup (`npm ci`, `npx playwright install ffmpeg`): see its README. The Docker resets mount the repo, so run them from the repo root.
 

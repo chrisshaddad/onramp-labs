@@ -1,7 +1,6 @@
 # Invoice list (INV-142) - test plan, after review
 
-The same plan with the case added in review. The ticket says "my invoices", which means only mine:
-another organization's invoices must never appear, on any page.
+The same plan with one scenario added in review: "my invoices" means only mine.
 
 ## Setup
 Seed: tests/seed.spec.ts (signed in as Acme, on /invoices).

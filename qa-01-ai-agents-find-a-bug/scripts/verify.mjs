@@ -1,8 +1,8 @@
 // Checks qa-01 end to end, without the AI part. Run: npm run verify
-// 1. The reference tests fail on the planted bug, and only the tenant test fails.
-// 2. The same tests pass on the fixed app.
+// 1. The reference tests pass on the app.
+// 2. On the v2 UI (renamed pagination links), only the pagination test fails.
 // 3. The receipt video records.
-// 4. The agent definitions and MCP config are in place.
+// 4. The agent definitions, MCP config, CLAUDE.md and settings are in place.
 import { spawnSync } from 'node:child_process';
 import { existsSync, statSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,33 +21,35 @@ const summary = (r) => {
   return specs.map((s) => ({ title: s.title, ok: s.ok }));
 };
 
-// 1. Planted bug
-const buggy = run(['playwright', 'test', '--project=reference', '--reporter=json'], { PORT: '3101' });
+// 1. The app
+const app = run(['playwright', 'test', '--project=reference', '--reporter=json'], { PORT: '3101' });
 try {
-  const s = summary(buggy);
-  const failed = s.filter((t) => !t.ok).map((t) => t.title);
-  check('Buggy app: only the tenant test fails', failed.length === 1 && failed[0].includes("another organization"), `${s.length - failed.length} passed, ${failed.length} failed in ${buggy.seconds} s`);
-} catch (e) { check('Buggy app: only the tenant test fails', false, buggy.stderr.slice(-400)); }
+  const s = summary(app);
+  check('App: all reference tests pass', s.length === 3 && s.every((t) => t.ok), `${s.filter((t) => t.ok).length}/${s.length} passed in ${app.seconds} s`);
+} catch (e) { check('App: all reference tests pass', false, app.stderr.slice(-400)); }
 
-// 2. Fixed app
-const fixed = run(['playwright', 'test', '--project=reference', '--reporter=json'], { PORT: '3102', APP_FIXED: '1' });
+// 2. v2 UI
+const v2 = run(['playwright', 'test', '--project=reference', '--reporter=json'], { PORT: '3102', APP_V2: '1' });
 try {
-  const s = summary(fixed);
-  check('Fixed app: all reference tests pass', s.length === 3 && s.every((t) => t.ok), `${s.filter((t) => t.ok).length}/${s.length} passed in ${fixed.seconds} s`);
-} catch (e) { check('Fixed app: all reference tests pass', false, fixed.stderr.slice(-400)); }
+  const s = summary(v2);
+  const failed = s.filter((t) => !t.ok).map((t) => t.title);
+  check('v2 UI: only the pagination test fails', failed.length === 1 && failed[0].includes('pages forward'), `${s.length - failed.length} passed, ${failed.length} failed in ${v2.seconds} s`);
+} catch (e) { check('v2 UI: only the pagination test fails', false, v2.stderr.slice(-400)); }
 
 // 3. Receipt video
 rmSync('receipts', { recursive: true, force: true });
 const t0 = Date.now();
 const rec = spawnSync(process.execPath, ['scripts/receipt.mjs'], { env: { ...process.env, PORT: '3103' }, encoding: 'utf8' });
-const video = 'receipts/inv-142-tenant-leak.webm';
+const video = 'receipts/inv-142-invoice-list.webm';
 const size = existsSync(video) ? statSync(video).size : 0;
 check('Receipt video records', rec.status === 0 && size > 100_000, rec.status === 0 ? `${(size / 1e6).toFixed(1)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s` : (rec.stderr || '').slice(-400));
 
-// 4. Agents
+// 4. Agent files
 const agents = ['planner', 'generator', 'healer'].every((a) => existsSync(`.claude/agents/playwright-test-${a}.md`));
 const mcp = existsSync('.mcp.json') && readFileSync('.mcp.json', 'utf8').includes('run-test-mcp-server');
-check('Agent definitions and .mcp.json present', agents && mcp, agents && mcp ? 'planner, generator, healer, playwright-test MCP server' : 'run: npx playwright init-agents --loop=claude');
+const rules = existsSync('CLAUDE.md') && existsSync('.claude/settings.json') && readFileSync('.claude/settings.json', 'utf8').includes('Read(/app/**)');
+check('Agent definitions, .mcp.json, CLAUDE.md and settings present', agents && mcp && rules,
+  agents && mcp && rules ? 'planner, generator, healer, playwright-test MCP server, CLAUDE.md, app/ deny rule' : 'run: npx playwright init-agents --loop=claude, and check CLAUDE.md and .claude/settings.json');
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  (${r.detail})`);
 

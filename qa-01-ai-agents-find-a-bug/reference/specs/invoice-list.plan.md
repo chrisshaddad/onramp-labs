@@ -1,7 +1,6 @@
 # Invoice list (INV-142) - test plan, as drafted
 
 Fallback: a plan like the one the planner drafts from TICKET.md and the seed, one scenario per criterion.
-Notice what it never checks: whose invoices are on the list. The ticket never says "only mine".
 
 ## Setup
 Seed: tests/seed.spec.ts (signed in as Acme, on /invoices).
