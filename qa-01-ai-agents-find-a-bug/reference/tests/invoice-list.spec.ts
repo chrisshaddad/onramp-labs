@@ -24,7 +24,7 @@ test.describe('Invoice list (INV-142)', () => {
     await expect(page.getByText(/^Page 1 of \d+$/)).toBeVisible();
   });
 
-  // Added in plan review: the ticket says "my organization's invoices".
+  // Added in plan review: the ticket says "my invoices", which means only mine.
   test("never shows another organization's invoices", async ({ page }) => {
     await signInAs(page, 'Acme');
     const numbers: string[] = [];

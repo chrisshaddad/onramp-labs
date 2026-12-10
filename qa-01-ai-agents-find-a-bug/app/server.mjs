@@ -1,8 +1,8 @@
-// Invoices demo app for the "Demo - AI agents find the bug" slide.
+// Invoices app for the qa-01 lab.
 // No dependencies: Node's own http module and in-memory data.
 //
-// Run:        node app/server.mjs           (planted bug: no tenant filter)
-// Fixed run:  node app/server.mjs --fixed   (the list is filtered by org)
+// Run:        node app/server.mjs
+// Fixed run:  node app/server.mjs --fixed
 // Port:       3100, or set PORT.
 import { createServer } from 'node:http';
 
@@ -28,11 +28,11 @@ const INVOICES = [
   { number: 'GLX-2001', org: 'globex', customer: 'Initech',           issued: '2026-09-11', totalCents: 5_500 },
 ];
 
-// The ticket: list invoices for the current org, newest first, paginated.
+// The invoice list, newest first, paginated.
 function listInvoices(org, page) {
   const rows = FIXED
     ? INVOICES.filter((inv) => inv.org === org)
-    : INVOICES; // BUG (planted): the tenant filter is missing, so every org sees every invoice
+    : INVOICES;
   const sorted = [...rows].sort((a, b) => b.issued.localeCompare(a.issued));
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const current = Math.min(Math.max(1, page), pages);
@@ -130,5 +130,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Invoices app on http://localhost:${PORT} (${FIXED ? 'fixed' : 'planted bug: no tenant filter'})`);
+  console.log(`Invoices app on http://localhost:${PORT}${FIXED ? ' (fixed)' : ''}`);
 });
