@@ -4,3 +4,4 @@ playwright-report/
 receipts/
 .claude/settings.local.json
 .playwright-mcp/
+recordings/

@@ -71,6 +71,7 @@ If an agent run drifts:
 | `scripts/receipt.mjs` | Records the video receipt with `page.screencast` (chapters, action highlights) |
 | `scripts/reset.mjs` | Removes what the agents wrote last time (keeps the seed) |
 | `scripts/verify.mjs` | Checks the lab without the AI part; writes `recorded-run.md` |
+| `.claude/skills/record-walkthrough/` | How to record a captioned walkthrough video live with agent-browser and ffmpeg, plus its caption and highlight overlay. Claude Code loads it as a skill. Videos go in `recordings/`. |
 
 ## Troubleshooting
 
