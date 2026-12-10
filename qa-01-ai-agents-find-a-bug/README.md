@@ -42,7 +42,7 @@ The prompts are in [PROMPTS.md](PROMPTS.md), ready to paste.
 | 3 | Open the plan and edit it: add the "only my invoices" scenario from `PROMPTS.md` if it isn't there, or sharpen an expected result. | The plan is plain Markdown you own. |
 | 4 | Prompt 2 (generator), then `npm test` | Test files in `tests/`, all passing. |
 | 5 | Stop the app (Ctrl+C), `npm run start:v2`, then `npm test` | The pagination links are now "Next" and "Back". The pagination test fails in about 5 s: `getByRole('link', { name: 'Next page' })` not found. |
-| 6 | Prompt 3 (healer) | It reruns the test, inspects the page, updates the two locators, reruns: green. Read its diff: locators changed, expected results unchanged. If it changed an expectation instead, prompt 4 undoes that. |
+| 6 | Prompt 3 (healer), which says the rename was on purpose | It reruns the test, inspects the page, updates the two locators, reruns: green. Read its diff: locators changed, expected results unchanged. Without the "on purpose" line it tends to mark the test `test.fixme()` instead, its safe default when it believes the test is right. If it changed an expectation, prompt 4 undoes that. |
 | 7 | `npm run receipt`, then open `receipts/inv-142-invoice-list.webm` in Chrome | A 15 to 20 s video: chapter cards, highlighted clicks, the pagination nav outlined |
 
 The agents' output varies run to run: exact wording, file names and number of tests differ. That's expected.
@@ -53,7 +53,7 @@ If an agent run drifts:
 
 - Plans: `reference/specs/invoice-list.plan.md` (as drafted, four scenarios) and `invoice-list.reviewed.md` (with scenario 5).
 - Tests: `npm run test:reference` runs the reviewed tests: 3 passed on the app, and on the v2 UI 2 passed, 1 failed (`pages forward and back`). Or copy `reference/tests/invoice-list.spec.ts` into `tests/` instead of running prompt 2.
-- The healer's fix, by hand: change `'Next page'` to `'Next'` and `'Previous page'` to `'Back'` in the failing test.
+- The healer's fix, by hand: change `'Next page'` to `'Next'` and `'Previous page'` to `'Back'` in the failing test. If the healer skipped the test instead, remove its `test.fixme()` line first.
 - The receipt script doesn't use AI and works on both UIs, so step 7 always works.
 
 ## What's in the folder

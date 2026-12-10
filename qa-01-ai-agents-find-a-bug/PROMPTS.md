@@ -29,10 +29,10 @@ Then `npm test`: all green. Then stop the app and start the v2 UI (`npm run star
 ## 3. Heal (healer agent)
 
 ```
-Use the playwright-test-healer agent to fix the failing test.
+Use the playwright-test-healer agent to fix the failing test. The pagination links were renamed on purpose in this release, so update the test to the new UI. Do not skip the test and do not change what it checks.
 ```
 
-Read its diff: it should change how the test finds the links, not what the test expects.
+The intent has to come from you: without it, a healer that believes the test is right marks it `test.fixme()` (skipped) rather than guess. Read its diff: it should change how the test finds the links, not what the test expects.
 
 ## 4. Only if the healer changed an expectation instead of a locator
 
