@@ -1,0 +1,22 @@
+{
+  "name": "qa-01-ai-agents-find-a-bug",
+  "version": "1.0.0",
+  "description": "Playwright's test agents plan, write and heal tests",
+  "scripts": {
+    "start": "node app/server.mjs",
+    "start:v2": "node app/server.mjs --v2",
+    "test": "playwright test --project=demo",
+    "test:reference": "playwright test --project=reference",
+    "receipt": "node scripts/receipt.mjs",
+    "reset": "node scripts/reset.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

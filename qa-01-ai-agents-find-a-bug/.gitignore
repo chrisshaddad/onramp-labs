@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+playwright-report/
+receipts/
+.claude/settings.local.json
+.playwright-mcp/
+recordings/
